@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manajemen & Input Barang Servis</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- html5-qrcode for Camera Barcode/QR Scanning -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    
+    <!-- SheetJS (xlsx) for Excel Export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for clean look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Scanner video styling */
+        #reader video {
+            border-radius: 0.75rem;
+            object-fit: cover;
+        }
+        #reader__scan_region {
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+        /* Smooth fade animation */
+        .fade-in {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Navbar / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- App Brand & Title -->
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <i class="fa-solid fa-boxes-stacked text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 id="display-app-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">Input Barang & Servis</h1>
+                        <p class="text-xs text-slate-500 hidden sm:block">Sistem inventaris & pencatatan kendala barang</p>
+                    </div>
+                </div>
+
+                <!-- Header Action Buttons -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="openSettingsModal()" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer" title="Pengaturan & Kustomisasi">
+                        <i class="fa-solid fa-sliders"></i>
+                        <span class="hidden sm:inline">Kustomisasi</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Summary Stats Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-clipboard-list"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Total Data</p>
+                    <p id="stat-total" class="text-xl font-bold text-slate-900">0</p>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-calendar-day"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Hari Ini</p>
+                    <p id="stat-today" class="text-xl font-bold text-slate-900">0</p>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-tags"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Daftar Brand</p>
+                    <p id="stat-brands" class="text-xl font-bold text-slate-900">0</p>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-table-columns"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Kolom Custom</p>
+                    <p id="stat-custom" class="text-xl font-bold text-slate-900">0</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Input Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-blue-600"></i>
+                    <h2 id="form-heading" class="text-base font-semibold text-slate-900">Form Input Barang</h2>
+                </div>
+                <span id="edit-badge" class="hidden px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+                    Mode Edit Data
+                </span>
+            </div>
+
+            <form id="item-form" class="p-5 space-y-5">
+                <input type="hidden" id="edit-id" value="">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                    <!-- Nama Brand -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="input-brand" class="block text-sm font-medium text-slate-700">
+                                Nama Brand <span class="text-red-500">*</span>
+                            </label>
+                            <button type="button" onclick="openSettingsModal('brands')" class="text-xs text-blue-600 hover:text-blue-700 font-medium cursor-pointer">
+                                + Kelola Brand
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <input type="text" id="input-brand" list="brand-options" required placeholder="Pilih atau ketik nama brand..."
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                            <datalist id="brand-options"></datalist>
+                        </div>
+                    </div>
+
+                    <!-- Tipe Barang -->
+                    <div>
+                        <label for="input-type" class="block text-sm font-medium text-slate-700 mb-1.5">
+                            Tipe Barang <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="input-type" required placeholder="Contoh: Laptop, Printer, Router..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                    </div>
+
+                    <!-- Serial Number (SN) + Scan Button -->
+                    <div class="md:col-span-2 lg:col-span-1">
+                        <label for="input-sn" class="block text-sm font-medium text-slate-700 mb-1.5">
+                            Serial Number (SN) <span class="text-red-500">*</span>
+                        </label>
+                        <div class="flex gap-2">
+                            <input type="text" id="input-sn" required placeholder="Ketik atau scan SN..."
+                                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                            <button type="button" onclick="openScannerModal()"
+                                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-700 text-white text-sm font-medium shadow-sm transition shrink-0 cursor-pointer"
+                                title="Scan Barcode / QR Code dengan Kamera">
+                                <i class="fa-solid fa-qrcode"></i>
+                                <span>Scan SN</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Custom Fields Container -->
+                <div id="custom-fields-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 empty:hidden">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+
+                <!-- Kendala / Masalah -->
+                <div>
+                    <label for="input-issue" class="block text-sm font-medium text-slate-700 mb-1.5">
+                        Kendala / Masalah <span class="text-red-500">*</span>
+                    </label>
+                    <textarea id="input-issue" rows="3" required placeholder="Jelaskan kendala, kerusakan, atau catatan servis barang..."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition resize-y"></textarea>
+                </div>
+
+                <!-- Form Action Buttons -->
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                    <p class="text-xs text-slate-500 flex items-center gap-1.5">
+                        <i class="fa-regular fa-clock"></i>
+                        Tanggal & waktu akan tercatat otomatis saat data disimpan.
+                    </p>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="resetForm()"
+                            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-sm font-medium transition cursor-pointer">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>Reset Form</span>
+                        </button>
+                        <button type="submit" id="btn-submit"
+                            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Simpan Data</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- Data List & Export Section -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Toolbar -->
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <!-- Title & Search -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+                    <h2 class="text-base font-semibold text-slate-900 whitespace-nowrap">Daftar Data Barang</h2>
+                    <div class="relative flex-1 max-w-md">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="search-input" oninput="renderData()" placeholder="Cari brand, tipe, SN, kendala..."
+                            class="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                        <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Export & View Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="exportToExcel()"
+                        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-medium shadow-sm transition cursor-pointer">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Download Excel (.xlsx)</span>
+                    </button>
+                    <button onclick="exportToCSV()"
+                        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-sm font-medium transition cursor-pointer">
+                        <i class="fa-solid fa-file-csv text-slate-500"></i>
+                        <span>CSV</span>
+                    </button>
+                    <button onclick="confirmClearAll()"
+                        class="inline-flex items-center justify-center p-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 active:bg-red-100 transition cursor-pointer"
+                        title="Hapus Semua Data">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Desktop Table View (hidden on mobile < md) -->
+            <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead id="table-head" class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider font-semibold border-b border-slate-200">
+                        <!-- Rendered dynamically via JS -->
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Rendered dynamically via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Card View (visible on mobile < md) -->
+            <div id="mobile-card-list" class="md:hidden divide-y divide-slate-100">
+                <!-- Rendered dynamically via JS -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden py-14 px-4 text-center">
+                <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                    <i class="fa-solid fa-inbox"></i>
+                </div>
+                <h3 class="text-sm font-semibold text-slate-900">Belum ada data barang</h3>
+                <p id="empty-state-desc" class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                    Silakan isi form di atas atau gunakan tombol Scan SN untuk mulai mencatat data barang.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>Data tersimpan secara otomatis di browser (localStorage).</p>
+            <p>Mendukung Export Excel (.xlsx) & CSV • Scan Barcode/QR Kamera</p>
+        </div>
+    </footer>
+
+    <!-- Modal: Barcode / QR Scanner -->
+    <div id="scanner-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden fade-in">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-camera text-blue-600"></i>
+                    <h3 class="font-semibold text-slate-900">Scan Barcode / QR Code SN</h3>
+                </div>
+                <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div id="reader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[260px] flex items-center justify-center text-slate-400 text-sm">
+                    Memuat kamera...
+                </div>
+                <div id="scanner-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+                    <!-- Error message injected here -->
+                </div>
+                <p class="text-xs text-slate-500 text-center">
+                    Arahkan kamera ke barcode atau QR code Serial Number barang. Jika perangkat tidak memiliki kamera, tutup jendela ini dan ketik SN secara manual.
+                </p>
+                <div class="flex justify-end">
+                    <button onclick="closeScannerModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium transition cursor-pointer">
+                        Tutup Kamera
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Settings / Kustomisasi -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden fade-in">
+            <!-- Header -->
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-blue-600"></i>
+                    <h3 class="font-semibold text-slate-900">Kustomisasi Aplikasi</h3>
+                </div>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex border-b border-slate-200 px-5 shrink-0 bg-slate-50">
+                <button onclick="switchSettingsTab('general')" id="tab-btn-general" class="py-3 px-3 text-sm font-medium border-b-2 border-blue-600 text-blue-600 cursor-pointer">
+                    Umum
+                </button>
+                <button onclick="switchSettingsTab('brands')" id="tab-btn-brands" class="py-3 px-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+                    Daftar Brand
+                </button>
+                <button onclick="switchSettingsTab('columns')" id="tab-btn-columns" class="py-3 px-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+                    Kolom Custom
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                <!-- Tab: General -->
+                <div id="tab-panel-general" class="space-y-4">
+                    <div>
+                        <label for="setting-app-title" class="block text-sm font-medium text-slate-700 mb-1.5">Judul Aplikasi</label>
+                        <input type="text" id="setting-app-title" placeholder="Contoh: Inventaris Servis Toko Jaya"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button onclick="saveGeneralSettings()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition cursor-pointer">
+                        Simpan Judul
+                    </button>
+                </div>
+
+                <!-- Tab: Brands -->
+                <div id="tab-panel-brands" class="hidden space-y-4">
+                    <p class="text-xs text-slate-500">Tambahkan rekomendasi nama brand agar muncul otomatis saat mengetik di form input.</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="new-brand-input" placeholder="Nama brand baru (misal: ASUS, Epson)"
+                            class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault();addBrand();}">
+                        <button onclick="addBrand()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition cursor-pointer">
+                            Tambah
+                        </button>
+                    </div>
+                    <div id="settings-brand-list" class="flex flex-wrap gap-2 pt-2">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+
+                <!-- Tab: Custom Columns -->
+                <div id="tab-panel-columns" class="hidden space-y-4">
+                    <p class="text-xs text-slate-500">Tambahkan kolom tambahan opsional (misal: Nama Pelanggan, Lokasi, No. HP, Status) yang otomatis tampil di form, tabel, dan file Excel.</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="new-column-input" placeholder="Nama kolom baru..."
+                            class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomColumn();}">
+                        <button onclick="addCustomColumn()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition cursor-pointer">
+                            Tambah
+                        </button>
+                    </div>
+                    <ul id="settings-column-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden empty:hidden">
+                        <!-- Rendered dynamically -->
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end shrink-0">
+                <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition cursor-pointer">
+                    Selesai
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Custom Confirm Dialog (Pengganti confirm() bawaan browser) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4 fade-in">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 id="confirm-title" class="font-semibold text-slate-900 text-base">Konfirmasi Hapus</h3>
+                    <p id="confirm-message" class="text-sm text-slate-600 mt-1">Apakah Anda yakin ingin menghapus data ini?</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium cursor-pointer">
+                    Batal
+                </button>
+                <button id="confirm-yes-btn" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-medium cursor-pointer">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Application Script -->
+    <script>
+        // ==========================================
+        // STATE & STORAGE KEYS
+        // ==========================================
+        const STORAGE_KEYS = {
+            ITEMS: 'app_barang_items_v1',
+            SETTINGS: 'app_barang_settings_v1'
+        };
+
+        const DEFAULT_SETTINGS = {
+            appTitle: 'Input Barang & Servis',
+            brands: ['ASUS', 'Lenovo', 'HP', 'Dell', 'Acer', 'Epson', 'Canon', 'TP-Link', 'Samsung', 'Apple'],
+            customColumns: [] // Array of { id: string, label: string }
+        };
+
+        let items = [];
+        let settings = { ...DEFAULT_SETTINGS };
+        let html5QrcodeScanner = null;
+        let confirmCallback = null;
+
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            applySettingsToUI();
+            renderData();
+            updateStats();
+
+            // Form submit handler
+            document.getElementById('item-form').addEventListener('submit', handleFormSubmit);
+        });
+
+        function loadFromStorage() {
+            try {
+                const savedItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
+                items = savedItems ? JSON.parse(savedItems) : [];
+
+                const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+                if (savedSettings) {
+                    const parsed = JSON.parse(savedSettings);
+                    settings = {
+                        appTitle: parsed.appTitle || DEFAULT_SETTINGS.appTitle,
+                        brands: Array.isArray(parsed.brands) ? parsed.brands : [...DEFAULT_SETTINGS.brands],
+                        customColumns: Array.isArray(parsed.customColumns) ? parsed.customColumns : []
+                    };
+                }
+            } catch (err) {
+                console.error('Gagal memuat data dari localStorage:', err);
+                showToast('Gagal memuat data tersimpan.', 'error');
+            }
+        }
+
+        function saveItems() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
+                updateStats();
+            } catch (err) {
+                console.error('Gagal menyimpan data:', err);
+                showToast('Gagal menyimpan ke penyimpanan lokal.', 'error');
+            }
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+                applySettingsToUI();
+                updateStats();
+            } catch (err) {
+                console.error('Gagal menyimpan pengaturan:', err);
+                showToast('Gagal menyimpan pengaturan.', 'error');
+            }
+        }
+
+        // ==========================================
+        // UI APPLICATION & STATS
+        // ==========================================
+        function applySettingsToUI() {
+            // App Title
+            document.title = settings.appTitle;
+            document.getElementById('display-app-title').textContent = settings.appTitle;
+            document.getElementById('setting-app-title').value = settings.appTitle;
+
+            // Brand Datalist
+            const datalist = document.getElementById('brand-options');
+            datalist.innerHTML = settings.brands
+                .map(b => `<option value="${escapeHtml(b)}"></option>`)
+                .join('');
+
+            // Render Custom Fields inside Form
+            const customContainer = document.getElementById('custom-fields-container');
+            customContainer.innerHTML = settings.customColumns.map(col => `
+                <div>
+                    <label for="custom-${col.id}" class="block text-sm font-medium text-slate-700 mb-1.5">
+                        ${escapeHtml(col.label)}
+                    </label>
+                    <input type="text" id="custom-${col.id}" data-col-id="${col.id}" placeholder="Masukkan ${escapeHtml(col.label)}..."
+                        class="custom-field-input w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                </div>
+            `).join('');
+
+            // Render Table Header & Data
+            renderData();
+        }
+
+        function updateStats() {
+            document.getElementById('stat-total').textContent = items.length;
+            
+            const todayStr = new Date().toLocaleDateString('id-ID');
+            const todayCount = items.filter(item => {
+                if (!item.timestamp) return false;
+                return new Date(item.timestamp).toLocaleDateString('id-ID') === todayStr;
+            }).length;
+            document.getElementById('stat-today').textContent = todayCount;
+            document.getElementById('stat-brands').textContent = settings.brands.length;
+            document.getElementById('stat-custom').textContent = settings.customColumns.length;
+        }
+
+        // ==========================================
+        // FORM CRUD OPERATIONS
+        // ==========================================
+        function handleFormSubmit(e) {
+            e.preventDefault();
+
+            const editId = document.getElementById('edit-id').value;
+            const brand = document.getElementById('input-brand').value.trim();
+            const type = document.getElementById('input-type').value.trim();
+            const sn = document.getElementById('input-sn').value.trim();
+            const issue = document.getElementById('input-issue').value.trim();
+
+            if (!brand || !type || !sn || !issue) {
+                showToast('Harap lengkapi semua kolom wajib.', 'error');
+                return;
+            }
+
+            // Collect custom field values
+            const customData = {};
+            settings.customColumns.forEach(col => {
+                const el = document.getElementById(`custom-${col.id}`);
+                customData[col.id] = el ? el.value.trim() : '';
+            });
+
+            if (editId) {
+                // Update existing item
+                const index = items.findIndex(item => item.id === editId);
+                if (index !== -1) {
+                    items[index] = {
+                        ...items[index],
+                        brand,
+                        type,
+                        sn,
+                        issue,
+                        customData,
+                        updatedAt: new Date().toISOString()
+                    };
+                    saveItems();
+                    renderData();
+                    resetForm();
+                    showToast('Data berhasil diperbarui!', 'success');
+                }
+            } else {
+                // Add new item
+                const now = new Date();
+                const newItem = {
+                    id: 'item_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+                    brand,
+                    type,
+                    sn,
+                    issue,
+                    customData,
+                    timestamp: now.toISOString(),
+                    dateFormatted: formatDateTime(now)
+                };
+                items.unshift(newItem); // Put newest on top
+                saveItems();
+                renderData();
+                resetForm();
+                showToast('Data barang berhasil disimpan!', 'success');
+            }
+        }
+
+        function editItem(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('edit-id').value = item.id;
+            document.getElementById('input-brand').value = item.brand;
+            document.getElementById('input-type').value = item.type;
+            document.getElementById('input-sn').value = item.sn;
+            document.getElementById('input-issue').value = item.issue;
+
+            // Populate custom fields
+            settings.customColumns.forEach(col => {
+                const el = document.getElementById(`custom-${col.id}`);
+                if (el) {
+                    el.value = (item.customData && item.customData[col.id]) ? item.customData[col.id] : '';
+                }
+            });
+
+            // Update form heading & button state
+            document.getElementById('form-heading').textContent = 'Edit Data Barang';
+            document.getElementById('edit-badge').classList.remove('hidden');
+            document.getElementById('btn-submit').innerHTML = '<i class="fa-solid fa-check"></i><span>Update Data</span>';
+
+            // Scroll smoothly to form
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteItem(id) {
+            openConfirmModal(
+                'Hapus Data Barang',
+                'Apakah Anda yakin ingin menghapus data ini? Tindakan ini tidak dapat dibatalkan.',
+                () => {
+                    items = items.filter(i => i.id !== id);
+                    saveItems();
+                    renderData();
+                    if (document.getElementById('edit-id').value === id) {
+                        resetForm();
+                    }
+                    showToast('Data berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        function confirmClearAll() {
+            if (items.length === 0) {
+                showToast('Tidak ada data untuk dihapus.', 'info');
+                return;
+            }
+            openConfirmModal(
+                'Hapus Semua Data',
+                `Anda akan menghapus seluruh ${items.length} data barang. Lanjutkan?`,
+                () => {
+                    items = [];
+                    saveItems();
+                    renderData();
+                    resetForm();
+                    showToast('Seluruh data berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        function resetForm() {
+            document.getElementById('item-form').reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('form-heading').textContent = 'Form Input Barang';
+            document.getElementById('edit-badge').classList.add('hidden');
+            document.getElementById('btn-submit').innerHTML = '<i class="fa-solid fa-floppy-disk"></i><span>Simpan Data</span>';
+        }
+
+        // ==========================================
+        // RENDER TABLE & MOBILE CARDS
+        // ==========================================
+        function getFilteredItems() {
+            const query = document.getElementById('search-input').value.trim().toLowerCase();
+            const clearBtn = document.getElementById('clear-search-btn');
+            clearBtn.classList.toggle('hidden', !query);
+
+            if (!query) return items;
+
+            return items.filter(item => {
+                const matchBase =
+                    item.brand.toLowerCase().includes(query) ||
+                    item.type.toLowerCase().includes(query) ||
+                    item.sn.toLowerCase().includes(query) ||
+                    item.issue.toLowerCase().includes(query);
+
+                if (matchBase) return true;
+
+                // Search inside custom columns
+                if (item.customData) {
+                    return Object.values(item.customData).some(val =>
+                        String(val).toLowerCase().includes(query)
+                    );
+                }
+                return false;
+            });
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            renderData();
+        }
+
+        function renderData() {
+            const filtered = getFilteredItems();
+            const tableHead = document.getElementById('table-head');
+            const tableBody = document.getElementById('table-body');
+            const mobileList = document.getElementById('mobile-card-list');
+            const emptyState = document.getElementById('empty-state');
+
+            // Render Table Head
+            const customHeaders = settings.customColumns
+                .map(col => `<th class="px-4 py-3 whitespace-nowrap">${escapeHtml(col.label)}</th>`)
+                .join('');
+
+            tableHead.innerHTML = `
+                <tr>
+                    <th class="px-4 py-3 whitespace-nowrap w-12 text-center">No</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Waktu</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Brand</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Tipe Barang</th>
+                    <th class="px-4 py-3 whitespace-nowrap">Serial Number</th>
+                    ${customHeaders}
+                    <th class="px-4 py-3 min-w-[200px]">Kendala</th>
+                    <th class="px-4 py-3 whitespace-nowrap text-right">Aksi</th>
+                </tr>
+            `;
+
+            if (filtered.length === 0) {
+                tableBody.innerHTML = '';
+                mobileList.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                const query = document.getElementById('search-input').value.trim();
+                document.getElementById('empty-state-desc').textContent = query
+                    ? `Tidak ditemukan data yang cocok dengan kata kunci "${query}".`
+                    : 'Silakan isi form di atas atau gunakan tombol Scan SN untuk mulai mencatat data barang.';
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            // Desktop Rows
+            tableBody.innerHTML = filtered.map((item, idx) => {
+                const customCells = settings.customColumns
+                    .map(col => `<td class="px-4 py-3 text-slate-600">${escapeHtml((item.customData && item.customData[col.id]) || '-')}</td>`)
+                    .join('');
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 text-center text-slate-500">${idx + 1}</td>
+                        <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(item.dateFormatted || formatDateTime(new Date(item.timestamp)))}</td>
+                        <td class="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
+                                ${escapeHtml(item.brand)}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-800 whitespace-nowrap">${escapeHtml(item.type)}</td>
+                        <td class="px-4 py-3 font-mono text-xs text-slate-700 whitespace-nowrap">${escapeHtml(item.sn)}</td>
+                        ${customCells}
+                        <td class="px-4 py-3 text-slate-700">${escapeHtml(item.issue)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-right">
+                            <div class="inline-flex items-center gap-1">
+                                <button onclick="editItem('${item.id}')" class="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition cursor-pointer" title="Edit">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button onclick="deleteItem('${item.id}')" class="p-2 rounded-lg text-red-600 hover:bg-red-50 transition cursor-pointer" title="Hapus">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Mobile Cards
+            mobileList.innerHTML = filtered.map((item, idx) => {
+                const customBadges = settings.customColumns.map(col => {
+                    const val = item.customData && item.customData[col.id];
+                    if (!val) return '';
+                    return `
+                        <div class="text-xs flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                            <span class="text-slate-500 font-medium">${escapeHtml(col.label)}:</span>
+                            <span class="text-slate-800 text-right">${escapeHtml(val)}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="p-4 space-y-2.5 bg-white hover:bg-slate-50 transition">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+                                        ${escapeHtml(item.brand)}
+                                    </span>
+                                    <span class="text-xs text-slate-400">#${idx + 1}</span>
+                                </div>
+                                <h3 class="font-semibold text-slate-900 mt-1 text-sm">${escapeHtml(item.type)}</h3>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="editItem('${item.id}')" class="p-2 rounded-lg text-blue-600 bg-blue-50 active:bg-blue-100 cursor-pointer" title="Edit">
+                                    <i class="fa-solid fa-pen text-xs"></i>
+                                </button>
+                                <button onclick="deleteItem('${item.id}')" class="p-2 rounded-lg text-red-600 bg-red-50 active:bg-red-100 cursor-pointer" title="Hapus">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 text-xs font-mono text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg">
+                            <i class="fa-solid fa-barcode text-slate-400"></i>
+                            <span class="truncate">${escapeHtml(item.sn)}</span>
+                        </div>
+
+                        ${customBadges}
+
+                        <div class="text-sm text-slate-700 leading-relaxed">
+                            <span class="text-xs font-medium text-slate-500 block mb-0.5">Kendala:</span>
+                            ${escapeHtml(item.issue)}
+                        </div>
+
+                        <div class="text-[11px] text-slate-400 flex items-center gap-1 pt-1">
+                            <i class="fa-regular fa-clock"></i>
+                            <span>${escapeHtml(item.dateFormatted || formatDateTime(new Date(item.timestamp)))}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // CAMERA BARCODE / QR SCANNER
+        // ==========================================
+        function openScannerModal() {
+            const modal = document.getElementById('scanner-modal');
+            const errorBox = document.getElementById('scanner-error');
+            errorBox.classList.add('hidden');
+            modal.classList.remove('hidden');
+
+            // Ensure clean container
+            const readerEl = document.getElementById('reader');
+            readerEl.innerHTML = '';
+
+            if (typeof Html5Qrcode === 'undefined') {
+                errorBox.textContent = 'Library scanner gagal dimuat. Periksa koneksi internet Anda.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            html5QrcodeScanner = new Html5Qrcode("reader");
+
+            const config = {
+                fps: 10,
+                qrbox: { width: 250, height: 150 },
+                aspectRatio: 1.333333
+            };
+
+            html5QrcodeScanner.start(
+                { facingMode: "environment" },
+                config,
+                (decodedText) => {
+                    // Success callback
+                    document.getElementById('input-sn').value = decodedText;
+                    showToast(`Berhasil scan SN: ${decodedText}`, 'success');
+                    closeScannerModal();
+                },
+                (errorMessage) => {
+                    // Ignore continuous scan frame errors
+                }
+            ).catch(err => {
+                console.error('Kamera error:', err);
+                errorBox.textContent = 'Tidak dapat mengakses kamera. Pastikan izin kamera telah diberikan atau perangkat memiliki kamera aktif.';
+                errorBox.classList.remove('hidden');
+                readerEl.innerHTML = '<div class="py-10 text-center text-slate-400"><i class="fa-solid fa-video-slash text-3xl mb-2"></i><p>Kamera tidak tersedia</p></div>';
+            });
+        }
+
+        function closeScannerModal() {
+            const modal = document.getElementById('scanner-modal');
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.stop().then(() => {
+                    html5QrcodeScanner.clear();
+                    html5QrcodeScanner = null;
+                }).catch(() => {
+                    html5QrcodeScanner = null;
+                });
+            }
+            modal.classList.add('hidden');
+        }
+
+        // ==========================================
+        // SETTINGS / KUSTOMISASI MODAL
+        // ==========================================
+        function openSettingsModal(defaultTab = 'general') {
+            document.getElementById('settings-modal').classList.remove('hidden');
+            switchSettingsTab(defaultTab);
+            renderSettingsBrands();
+            renderSettingsColumns();
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function switchSettingsTab(tab) {
+            ['general', 'brands', 'columns'].forEach(t => {
+                const panel = document.getElementById(`tab-panel-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (t === tab) {
+                    panel.classList.remove('hidden');
+                    btn.classList.add('border-blue-600', 'text-blue-600');
+                    btn.classList.remove('border-transparent', 'text-slate-500');
+                } else {
+                    panel.classList.add('hidden');
+                    btn.classList.remove('border-blue-600', 'text-blue-600');
+                    btn.classList.add('border-transparent', 'text-slate-500');
+                }
+            });
+        }
+
+        function saveGeneralSettings() {
+            const newTitle = document.getElementById('setting-app-title').value.trim();
+            if (!newTitle) {
+                showToast('Judul aplikasi tidak boleh kosong.', 'error');
+                return;
+            }
+            settings.appTitle = newTitle;
+            saveSettings();
+            showToast('Judul aplikasi berhasil diperbarui.', 'success');
+        }
+
+        function renderSettingsBrands() {
+            const container = document.getElementById('settings-brand-list');
+            if (settings.brands.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-400">Belum ada daftar brand.</p>';
+                return;
+            }
+            container.innerHTML = settings.brands.map((brand, idx) => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs font-medium">
+                    ${escapeHtml(brand)}
+                    <button onclick="removeBrand(${idx})" class="text-slate-400 hover:text-red-600 cursor-pointer" title="Hapus Brand">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </span>
+            `).join('');
+        }
+
+        function addBrand() {
+            const input = document.getElementById('new-brand-input');
+            const val = input.value.trim();
+            if (!val) return;
+            if (settings.brands.some(b => b.toLowerCase() === val.toLowerCase())) {
+                showToast('Brand tersebut sudah ada.', 'info');
+                return;
+            }
+            settings.brands.push(val);
+            input.value = '';
+            saveSettings();
+            renderSettingsBrands();
+            showToast(`Brand "${val}" ditambahkan.`, 'success');
+        }
+
+        function removeBrand(index) {
+            settings.brands.splice(index, 1);
+            saveSettings();
+            renderSettingsBrands();
+        }
+
+        function renderSettingsColumns() {
+            const list = document.getElementById('settings-column-list');
+            list.innerHTML = settings.customColumns.map((col, idx) => `
+                <li class="px-3.5 py-2.5 flex items-center justify-between text-sm bg-white">
+                    <span class="font-medium text-slate-800">${escapeHtml(col.label)}</span>
+                    <button onclick="removeCustomColumn(${idx})" class="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50 cursor-pointer" title="Hapus Kolom">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </li>
+            `).join('');
+        }
+
+        function addCustomColumn() {
+            const input = document.getElementById('new-column-input');
+            const label = input.value.trim();
+            if (!label) return;
+            const id = 'col_' + Date.now();
+            settings.customColumns.push({ id, label });
+            input.value = '';
+            saveSettings();
+            renderSettingsColumns();
+            showToast(`Kolom "${label}" ditambahkan.`, 'success');
+        }
+
+        function removeCustomColumn(index) {
+            const col = settings.customColumns[index];
+            openConfirmModal(
+                'Hapus Kolom Custom',
+                `Hapus kolom "${col.label}" dari form dan tabel?`,
+                () => {
+                    settings.customColumns.splice(index, 1);
+                    saveSettings();
+                    renderSettingsColumns();
+                    showToast('Kolom berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        // ==========================================
+        // EXPORT TO EXCEL (.xlsx) & CSV
+        // ==========================================
+        function buildExportRows() {
+            return items.map((item, idx) => {
+                const row = {
+                    'No': idx + 1,
+                    'Tanggal & Waktu': item.dateFormatted || formatDateTime(new Date(item.timestamp)),
+                    'Nama Brand': item.brand,
+                    'Tipe Barang': item.type,
+                    'Serial Number (SN)': item.sn
+                };
+
+                // Add custom columns
+                settings.customColumns.forEach(col => {
+                    row[col.label] = (item.customData && item.customData[col.id]) ? item.customData[col.id] : '';
+                });
+
+                row['Kendala / Masalah'] = item.issue;
+                return row;
+            });
+        }
+
+        function exportToExcel() {
+            if (items.length === 0) {
+                showToast('Tidak ada data untuk diexport.', 'info');
+                return;
+            }
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel gagal dimuat. Periksa koneksi internet.', 'error');
+                return;
+            }
+
+            try {
+                const rows = buildExportRows();
+                const worksheet = XLSX.utils.json_to_sheet(rows);
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Barang');
+
+                const filename = `Data_Barang_${getDateSlug()}.xlsx`;
+                XLSX.writeFile(workbook, filename);
+                showToast('File Excel (.xlsx) berhasil diunduh!', 'success');
+            } catch (err) {
+                console.error('Export Excel error:', err);
+                showToast('Gagal mengekspor ke Excel.', 'error');
+            }
+        }
+
+        function exportToCSV() {
+            if (items.length === 0) {
+                showToast('Tidak ada data untuk diexport.', 'info');
+                return;
+            }
+
+            try {
+                const rows = buildExportRows();
+                const headers = Object.keys(rows[0]);
+                const csvContent = [
+                    headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(','),
+                    ...rows.map(row =>
+                        headers.map(h => `"${String(row[h] ?? '').replace(/"/g, '""')}"`).join(',')
+                    )
+                ].join('\n');
+
+                const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.setAttribute('href', url);
+                link.setAttribute('download', `Data_Barang_${getDateSlug()}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                showToast('File CSV berhasil diunduh!', 'success');
+            } catch (err) {
+                console.error('Export CSV error:', err);
+                showToast('Gagal mengekspor ke CSV.', 'error');
+            }
+        }
+
+        // ==========================================
+        // CONFIRM MODAL & TOAST NOTIFICATIONS
+        // ==========================================
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+
+            document.getElementById('confirm-yes-btn').onclick = () => {
+                if (typeof confirmCallback === 'function') confirmCallback();
+                closeConfirmModal();
+            };
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-red-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium fade-in ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        }
+
+        // ==========================================
+        // UTILITIES
+        // ==========================================
+        function formatDateTime(date) {
+            return date.toLocaleString('id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function getDateSlug() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
